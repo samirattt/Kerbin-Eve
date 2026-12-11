@@ -18,18 +18,26 @@ def advance(state, rate, dt):
     return tuple(x + dt*v for x, v in zip(state, rate))
 
 
-def integrate(steps):
-    """Интегрирование от афелия до расчётного момента встречи методом РК4."""
+def trajectory(steps):
+    """Состояния на равномерной сетке, включая обе точки касания."""
     if steps < 1:
         raise ValueError("Число шагов должно быть положительным")
     dt = HALF_PERIOD / steps
     state = (R1, 0, 0, sqrt(MU*(2/R1 - 1/AXIS)))
+    yield state
     for _ in range(steps):
         k1 = derivative(state)
         k2 = derivative(advance(state, k1, dt/2))
         k3 = derivative(advance(state, k2, dt/2))
         k4 = derivative(advance(state, k3, dt))
         state = advance(state, tuple((a+2*b+2*c+d)/6 for a,b,c,d in zip(k1,k2,k3,k4)), dt)
+        yield state
+
+
+def integrate(steps):
+    """Конечное состояние перехода."""
+    for state in trajectory(steps):
+        pass
     return state
 
 

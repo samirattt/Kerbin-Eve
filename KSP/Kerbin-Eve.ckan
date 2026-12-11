@@ -1,0 +1,15 @@
+{
+  "spec_version": "v1.6",
+  "identifier": "KerbinEveCourseProject",
+  "name": "Kerbin — Eve",
+  "abstract": "Моды для воспроизведения полёта спутника Ева-1 РИТЭГ.",
+  "author": "М8О-110БВ-26",
+  "version": "1.0",
+  "license": "unknown",
+  "kind": "metapackage",
+  "ksp_version": "1.12.3",
+  "depends": [
+    { "name": "MechJeb2" },
+    { "name": "ModuleManager" }
+  ]
+}
