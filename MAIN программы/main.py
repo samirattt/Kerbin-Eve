@@ -4,7 +4,7 @@ from contextlib import closing
 import math
 from pathlib import Path
 
-from autopilot import Autopilot, encounter
+from main_support import Autopilot, encounter
 from transfer import calculate
 
 TARGET = 150_000

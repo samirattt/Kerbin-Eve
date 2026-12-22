@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from trajectory import AXIS, MU, R2, integrate
+from transfer_model import AXIS, MU, R2, integrate
 from transfer import calculate
 
 

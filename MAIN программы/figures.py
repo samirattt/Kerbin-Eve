@@ -7,11 +7,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from trajectory import R1, R2, trajectory
+from transfer_model import R1, R2, trajectory
 from transfer import calculate
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "Reports" / "figures"
+OUT = ROOT / "Материалы_курсовой" / "Результаты_расчётов"
 
 
 def transfer_figure():
@@ -31,7 +31,7 @@ def transfer_figure():
 
 
 def altitude_figure():
-    with (ROOT/"Data"/"orbit-video.csv").open(encoding="utf-8") as f:
+    with (ROOT/"Материалы_курсовой"/"Телеметрия"/"orbit-video.csv").open(encoding="utf-8") as f:
         samples = list(csv.DictReader(f))
     seconds = [int(row["video_second"]) for row in samples]
     heights = [float(row["altitude_km"]) for row in samples]

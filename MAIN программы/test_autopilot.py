@@ -2,8 +2,8 @@ import math
 from types import SimpleNamespace as Record
 import unittest
 
-from autopilot import Autopilot, encounter, tangential_impulse
-from flight import phase_angle, within_target
+from main_support import Autopilot, encounter, tangential_impulse
+from main import phase_angle, within_target
 
 
 class AutopilotTests(unittest.TestCase):
