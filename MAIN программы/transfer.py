@@ -1,56 +1,56 @@
-"""Расчёт перехода Гомана Кербин — Ева для стандартной системы KSP 1."""
+"""Расчёт перехода Гомана Кербин — Ева для стандартной системы KSP 1."""  # Описание аналитической модели для стандартной системы KSP
 
-import argparse
-import math
-
-
-def calculate(parking_km=100, target_km=150, phase_now_deg=None):
-    """Углы измеряются от Кербина к Еве по направлению движения планет."""
-    if not (math.isfinite(parking_km) and 70 < parking_km < 83559):
-        raise ValueError("Парковочная орбита должна быть выше атмосферы и внутри сферы влияния Кербина.")
-    if not (math.isfinite(target_km) and 90 < target_km < 84409):
-        raise ValueError("Целевая орбита должна быть выше атмосферы и внутри сферы влияния Евы.")
-
-    sun_mu = 1.1723328e18
-    kerbin_distance = 13599840256
-    eve_distance = 9832684544
-    transfer_axis = (kerbin_distance + eve_distance) / 2
-    flight_time = math.pi * math.sqrt(transfer_axis**3 / sun_mu)
-    eve_rate = math.sqrt(sun_mu / eve_distance**3)
-    kerbin_rate = math.sqrt(sun_mu / kerbin_distance**3)
-    phase = math.pi - eve_rate * flight_time
-
-    def burn(distance, planet_mu, orbit_radius):
-        transfer_speed = math.sqrt(sun_mu * (2 / distance - 1 / transfer_axis))
-        excess_speed = transfer_speed - math.sqrt(sun_mu / distance)
-        circular_speed = math.sqrt(planet_mu / orbit_radius)
-        return math.sqrt(excess_speed**2 + 2 * circular_speed**2) - circular_speed
-
-    departure = burn(kerbin_distance, 3.5316e12, 600000 + parking_km * 1000)
-    capture = burn(eve_distance, 8.1717302e12, 700000 + target_km * 1000)
-    result = {
-        "Фазовый угол, °": math.degrees(phase),
-        "Длительность перелёта, игровых суток": flight_time / 21600,
-        "Повтор окна, игровых суток": math.tau / (eve_rate - kerbin_rate) / 21600,
-        "Отлёт от Кербина, м/с": departure,
-        "Торможение у Евы, м/с": capture,
-        "Сумма двух манёвров, м/с": departure + capture,
-    }
-    if phase_now_deg is not None:
-        if not math.isfinite(phase_now_deg):
-            raise ValueError("Введите конечное значение текущего угла.")
-        angle_to_window = (phase - math.radians(phase_now_deg)) % math.tau
-        result["До ближайшего окна, игровых суток"] = angle_to_window / (eve_rate - kerbin_rate) / 21600
-    return result
+import argparse  # Читает параметры командной строки
+import math  # Даёт математические функции и константы
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--parking-km", type=float, default=100)
-    parser.add_argument("--target-km", type=float, default=150)
-    parser.add_argument("--phase-now-deg", type=float, help="Текущий угол от Кербина к Еве")
-    try:
-        for label, value in calculate(**vars(parser.parse_args())).items():
-            print(f"{label}: {value:.2f}")
-    except ValueError as error:
-        parser.error(str(error))
+def calculate(parking_km=100, target_km=150, phase_now_deg=None):  # Задаём высоты в км и необязательный текущий угол в градусах
+    """Углы измеряются от Кербина к Еве по направлению движения планет."""  # Фиксируем направление отсчёта фазового угла
+    if not (math.isfinite(parking_km) and 70 < parking_km < 83559):  # Требуем конечную высоту между пределами модели для Кербина
+        raise ValueError("Парковочная орбита должна быть выше атмосферы и внутри сферы влияния Кербина.")  # Сообщаем, почему исходная орбита не подходит
+    if not (math.isfinite(target_km) and 90 < target_km < 84409):  # Проверяем числовое значение высоты и границы для Евы в км
+        raise ValueError("Целевая орбита должна быть выше атмосферы и внутри сферы влияния Евы.")  # Отклоняем неподходящую целевую орбиту
+
+    sun_mu = 1.1723328e18  # Параметр GM Кербола в м³/с²
+    kerbin_distance = 13599840256  # Расстояние от Кербола до Кербина в метрах
+    eve_distance = 9832684544  # Расстояние от Кербола до Евы в метрах
+    transfer_axis = (kerbin_distance + eve_distance) / 2  # Находим большую полуось эллипса Гомана по двум крайним радиусам
+    flight_time = math.pi * math.sqrt(transfer_axis**3 / sun_mu)  # Половина периода эллипса по Кеплеру даёт время пути в секундах
+    eve_rate = math.sqrt(sun_mu / eve_distance**3)  # Угловая скорость Евы в рад/с по формуле √(GM/r³)
+    kerbin_rate = math.sqrt(sun_mu / kerbin_distance**3)  # Так же вычисляем угловую скорость Кербина
+    phase = math.pi - eve_rate * flight_time  # Из полуоборота вычитаем угол, который пройдёт Ева за время пути
+
+    def burn(distance, planet_mu, orbit_radius):  # Вспомогательная функция для величины манёвра у любой из двух планет
+        transfer_speed = math.sqrt(sun_mu * (2 / distance - 1 / transfer_axis))  # По vis-viva получаем скорость аппарата относительно Кербола в точке касания
+        excess_speed = transfer_speed - math.sqrt(sun_mu / distance)  # Вычитаем круговую скорость планеты. Знак показывает направление относительного движения
+        circular_speed = math.sqrt(planet_mu / orbit_radius)  # Находим круговую скорость уже вокруг самой планеты
+        return math.sqrt(excess_speed**2 + 2 * circular_speed**2) - circular_speed  # Из скорости в перицентре гиперболы вычитаем круговую, получаем модуль Δv
+
+    departure = burn(kerbin_distance, 3.5316e12, 600000 + parking_km * 1000)  # К радиусу Кербина прибавляем высоту в метрах и считаем разгон
+    capture = burn(eve_distance, 8.1717302e12, 700000 + target_km * 1000)  # Повторяем для Евы с её массой и радиусом, получаем величину торможения
+    result = {  # Собираем словарь с названиями и значениями для вывода
+        "Фазовый угол, °": math.degrees(phase),  # Переводим начальную фазу из радиан в градусы
+        "Длительность перелёта, игровых суток": flight_time / 21600,  # В игровых сутках шесть часов, то есть 21 600 секунд
+        "Повтор окна, игровых суток": math.tau / (eve_rate - kerbin_rate) / 21600,  # Полный оборот 2π делим на разность угловых скоростей и переводим в игровые сутки
+        "Отлёт от Кербина, м/с": departure,  # Записываем величину импульса ухода с парковочной орбиты
+        "Торможение у Евы, м/с": capture,  # Записываем модуль импульса захвата у Евы
+        "Сумма двух манёвров, м/с": departure + capture,  # Складываем только два манёвра без взлёта и поправок курса
+    }  # Заканчиваем список основных результатов
+    if phase_now_deg is not None:  # Ожидание окна считаем только при известном текущем угле
+        if not math.isfinite(phase_now_deg):  # Исключаем бесконечность и неопределённое число NaN
+            raise ValueError("Введите конечное значение текущего угла.")  # Сообщаем об ошибочном угле
+        angle_to_window = (phase - math.radians(phase_now_deg)) % math.tau  # Переводим угол в радианы и берём остаток по 2π, чтобы найти ближайшую будущую фазу
+        result["До ближайшего окна, игровых суток"] = angle_to_window / (eve_rate - kerbin_rate) / 21600  # Делим оставшийся угол на относительную угловую скорость и переводим время в игровые сутки
+    return result  # Отдаём результаты вызывающему коду
+
+
+if __name__ == "__main__":  # Этот блок работает при запуске файла напрямую
+    parser = argparse.ArgumentParser(description=__doc__)  # Создаём обработчик аргументов с описанием из первой строки
+    parser.add_argument("--parking-km", type=float, default=100)  # Принимаем высоту над Кербином, по умолчанию 100 км
+    parser.add_argument("--target-km", type=float, default=150)  # Принимаем высоту над Евой, по умолчанию 150 км
+    parser.add_argument("--phase-now-deg", type=float, help="Текущий угол от Кербина к Еве")  # Позволяем передать измеренный угол между планетами
+    try:  # Начинаем блок обработки ошибок исходных данных
+        for label, value in calculate(**vars(parser.parse_args())).items():  # Разбираем аргументы, передаём их по именам в calculate и перебираем результаты
+            print(f"{label}: {value:.2f}")  # Показываем название и число с двумя знаками после запятой
+    except ValueError as error:  # Перехватываем недопустимые значения
+        parser.error(str(error))  # Печатаем пояснение и справку по запуску

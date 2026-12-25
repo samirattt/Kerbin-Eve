@@ -1,48 +1,48 @@
-"""Численная траектория в системе Кербола. Все величины в СИ."""
-from math import hypot, pi, sqrt
+"""Численная траектория в системе Кербола. Все величины в СИ."""  # Описание численного расчёта в метрах и секундах
+from math import hypot, pi, sqrt  # hypot вычисляет длину вектора, pi задаёт π, sqrt извлекает корень
 
-MU = 1.1723328e18
-R1 = 13599840256
-R2 = 9832684544
-AXIS = (R1 + R2) / 2
-HALF_PERIOD = pi * sqrt(AXIS**3 / MU)
-
-
-def derivative(state):
-    x, y, vx, vy = state
-    factor = -MU / hypot(x, y)**3
-    return vx, vy, factor*x, factor*y
+MU = 1.1723328e18  # Параметр GM Кербола в м³/с²
+R1 = 13599840256  # Радиус орбиты Кербина в метрах
+R2 = 9832684544  # Радиус орбиты Евы в метрах
+AXIS = (R1 + R2) / 2  # Большая полуось перехода равна полусумме крайних расстояний
+HALF_PERIOD = pi * sqrt(AXIS**3 / MU)  # По третьему закону Кеплера получаем длительность половины оборота в секундах
 
 
-def advance(state, rate, dt):
-    return tuple(x + dt*v for x, v in zip(state, rate))
+def derivative(state):  # Вычисляем скорость изменения четырёх компонент состояния
+    x, y, vx, vy = state  # Разделяем координаты и проекции скорости
+    factor = -MU / hypot(x, y)**3  # Общий множитель −GM/r³ для ускорения к Керболу, где hypot даёт r
+    return vx, vy, factor*x, factor*y  # Производные координат равны скоростям, производные скоростей равны ускорениям
 
 
-def trajectory(steps):
-    """Состояния на равномерной сетке, включая обе точки касания."""
-    if steps < 1:
-        raise ValueError("Число шагов должно быть положительным")
-    dt = HALF_PERIOD / steps
-    state = (R1, 0, 0, sqrt(MU*(2/R1 - 1/AXIS)))
-    yield state
-    for _ in range(steps):
-        k1 = derivative(state)
-        k2 = derivative(advance(state, k1, dt/2))
-        k3 = derivative(advance(state, k2, dt/2))
-        k4 = derivative(advance(state, k3, dt))
-        state = advance(state, tuple((a+2*b+2*c+d)/6 for a,b,c,d in zip(k1,k2,k3,k4)), dt)
-        yield state
+def advance(state, rate, dt):  # Сдвигаем состояние на интервал dt с заданной оценкой производной
+    return tuple(x + dt*v for x, v in zip(state, rate))  # zip ставит каждой компоненте в пару её производную, прибавляем произведение на время
 
 
-def integrate(steps):
-    """Конечное состояние перехода."""
-    for state in trajectory(steps):
-        pass
-    return state
+def trajectory(steps):  # Генератор по очереди выдаёт точки траектории
+    """Состояния на равномерной сетке, включая обе точки касания."""  # Включаем начальное и конечное состояния, всего N+1 точек
+    if steps < 1:  # Проверяем, можно ли разбить время хотя бы на один шаг
+        raise ValueError("Число шагов должно быть положительным")  # Отклоняем нулевое или отрицательное число шагов
+    dt = HALF_PERIOD / steps  # Делим время перелёта на равные интервалы
+    state = (R1, 0, 0, sqrt(MU*(2/R1 - 1/AXIS)))  # Старт на оси X, скорость вдоль Y вычислена по формуле vis-viva
+    yield state  # Отдаём начальную точку и приостанавливаем генератор до запроса следующей
+    for _ in range(steps):  # Выполняем N шагов, номер шага не нужен
+        k1 = derivative(state)  # РК4 — оцениваем производную в начале интервала
+        k2 = derivative(advance(state, k1, dt/2))  # Предсказываем середину по k1 и вычисляем там вторую оценку
+        k3 = derivative(advance(state, k2, dt/2))  # Уточняем середину по k2 и снова считаем производную
+        k4 = derivative(advance(state, k3, dt))  # По k3 предсказываем конец шага и берём четвёртую оценку
+        state = advance(state, tuple((a+2*b+2*c+d)/6 for a,b,c,d in zip(k1,k2,k3,k4)), dt)  # Усредняем оценки с весами 1, 2, 2, 1 и обновляем все четыре компоненты за dt
+        yield state  # Отдаём новую точку траектории
 
 
-if __name__ == "__main__":
-    for count in (64, 128, 256, 512):
-        x, y, vx, vy = integrate(count)
-        print(f"N={count:3}  dt={HALF_PERIOD/count:.1f} s  "
-              f"position error={hypot(x+R2,y):.4f} m  speed={hypot(vx,vy):.4f} m/s")
+def integrate(steps):  # Определяем функцию получения конечной точки
+    """Конечное состояние перехода."""  # Уточняем назначение результата
+    for state in trajectory(steps):  # Перебираем все состояния вплоть до конца перелёта
+        pass  # Дополнительных действий нет, переменная state обновляется самим циклом
+    return state  # Возвращаем последние координаты и скорость
+
+
+if __name__ == "__main__":  # При прямом запуске проверяем сходимость
+    for count in (64, 128, 256, 512):  # Каждый раз удваиваем число шагов
+        x, y, vx, vy = integrate(count)  # Для выбранной сетки вычисляем конечное состояние
+        print(f"N={count:3}  dt={HALF_PERIOD/count:.1f} s  "  # Печатаем число шагов и длину шага в секундах с одним знаком после запятой
+              f"position error={hypot(x+R2,y):.4f} m  speed={hypot(vx,vy):.4f} m/s")  # Считаем расстояние до точки (−R2, 0) и модуль скорости, выводим четыре знака
